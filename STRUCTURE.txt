@@ -1,0 +1,72 @@
+"""
+LOYIHA STRUKTURASI
+==================
+
+video_tort/
+│
+├── 📄 main.py                 # Entry point (bot ishga tushadi)
+├── ⚙️ config.py               # Konfiguratsiya va sozlamalar
+├── 📦 requirements.txt        # Python dependencies
+│
+├── 📚 README.md               # To'liq documentation
+├── 🚀 QUICK_START.md          # 5 daqiqada boshlash
+├── 📋 CHANGELOG.md            # O'zgarishlar tarixi
+├── 📊 SUMMARY.md              # Ish natijasi
+│
+├── 🔒 .env                    # Environment variables (secret)
+├── 📝 .env.example            # Shablon
+├── 🚫 .gitignore              # Git ignore qoidalari
+│
+├── 💾 database/
+│   ├── __init__.py           # Module initializer
+│   └── db.py                 # Database operatsiyalari
+│
+├── 🎮 handlers/
+│   ├── __init__.py           # Routers export
+│   ├── start.py              # /start command
+│   ├── video.py              # Video processing (asosiy)
+│   ├── saved.py              # Saqlangan videolar
+│   ├── referral.py           # Referral tizimi
+│   ├── admin.py              # Admin panel (inline)
+│   ├── guide.py              # Qo'llanma video
+│   └── channel_check.py      # Subscription callback
+│
+├── ⌨️ keyboards/
+│   ├── __init__.py
+│   ├── reply_keyboards.py    # Reply klaviaturalar
+│   └── inline_keyboards.py   # Inline buttons (admin panel)
+│
+├── 🛡️ middlewares/
+│   ├── __init__.py
+│   └── channel_check.py      # Majburiy kanal middleware
+│
+├── 🛠️ utils/
+│   ├── __init__.py
+│   └── video.py              # FFmpeg video processing
+│
+├── 🗂️ eski/                   # Eski kodlar (backup)
+│   ├── main_eski.py
+│   ├── main1.py
+│   └── hamma.py
+│
+├── 💾 bot.db                  # SQLite database
+├── 🔄 venv/                   # Virtual environment
+└── 📦 __pycache__/            # Python cache
+
+JAMI FAYLLAR:
+=============
+- Python modullari: 20 ta
+- Documentation: 4 ta
+- Config fayllar: 5 ta
+- Umumiy: 29+ fayl
+
+KOD STATISTIKASI:
+=================
+- Jami kod qatorlari: ~1,500
+- Handlers: ~600 qator
+- Database: ~200 qator
+- Utils: ~150 qator
+- Keyboards: ~150 qator
+- Config: ~50 qator
+- Main: ~100 qator
+"""
