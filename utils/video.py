@@ -30,18 +30,22 @@ def run_ffmpeg_circle_on_black(
 
     cmd = [
         "ffmpeg", "-y",
+        "-hwaccel", "auto",
         "-i", str(input_path),
         "-filter_complex", filter_complex,
         "-map", "[outv]",
         "-map", "0:a?",
         "-c:v", "libx264",
         "-preset", "ultrafast",
-        "-tune", "fastdecode",
-        "-crf", "28",
+        "-tune", "zerolatency",
+        "-crf", "30",
+        "-g", "60",
         "-pix_fmt", "yuv420p",
         "-movflags", "+faststart",
         "-c:a", "aac",
-        "-b:a", "96k",
+        "-b:a", "64k",
+        "-ac", "1",
+        "-ar", "44100",
         "-shortest",
         "-map_metadata", "-1",
         str(output_path),
@@ -58,12 +62,13 @@ def run_ffmpeg_make_square_for_videonote(
     vf = (
         f"scale={size}:{size}:force_original_aspect_ratio=increase,"
         f"crop={size}:{size},"
-        f"fps=30,"
+        f"fps=25,"
         f"format=yuv420p"
     )
 
     cmd = [
         "ffmpeg", "-y",
+        "-hwaccel", "auto",
         "-i", str(input_path),
         "-t", "60",
         "-vf", vf,
@@ -73,12 +78,13 @@ def run_ffmpeg_make_square_for_videonote(
         "-profile:v", "baseline",
         "-level", "3.0",
         "-preset", "ultrafast",
-        "-tune", "fastdecode",
-        "-crf", "28",
+        "-tune", "zerolatency",
+        "-crf", "30",
+        "-g", "50",
         "-c:a", "aac",
-        "-b:a", "96k",
-        "-ar", "48000",
-        "-ac", "2",
+        "-b:a", "64k",
+        "-ar", "44100",
+        "-ac", "1",
         "-movflags", "+faststart",
         "-shortest",
         "-map_metadata", "-1",
