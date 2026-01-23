@@ -17,32 +17,30 @@ def run_ffmpeg_circle_on_black(
         f"[0:v]"
         f"scale={size}:{size}:force_original_aspect_ratio=increase:flags=fast_bilinear,"
         f"crop={size}:{size},"
-        f"fps=24,"
+        f"fps=30,"
         f"format=yuv420p[outv]"
     )
 
     cmd = [
         "ffmpeg", "-y",
         "-hwaccel", "auto",
-        "-threads", "2",
+        "-threads", "4",
         "-i", str(input_path),
-        "-t", "30",
         "-filter_complex", filter_complex,
         "-map", "[outv]",
         "-map", "0:a?",
         "-c:v", "libx264",
         "-preset", "ultrafast",
         "-tune", "zerolatency",
-        "-crf", "32",
-        "-g", "48",
+        "-crf", "23",
+        "-g", "60",
         "-bf", "0",
-        "-refs", "1",
         "-pix_fmt", "yuv420p",
         "-movflags", "+faststart",
         "-c:a", "aac",
-        "-b:a", "48k",
-        "-ac", "1",
-        "-ar", "22050",
+        "-b:a", "128k",
+        "-ac", "2",
+        "-ar", "48000",
         "-shortest",
         "-map_metadata", "-1",
         str(output_path),
@@ -59,16 +57,16 @@ def run_ffmpeg_make_square_for_videonote(
     vf = (
         f"scale={size}:{size}:force_original_aspect_ratio=increase:flags=fast_bilinear,"
         f"crop={size}:{size},"
-        f"fps=24,"
+        f"fps=30,"
         f"format=yuv420p"
     )
 
     cmd = [
         "ffmpeg", "-y",
         "-hwaccel", "auto",
-        "-threads", "2",
+        "-threads", "4",
         "-i", str(input_path),
-        "-t", "30",
+        "-t", "60",
         "-vf", vf,
         "-map", "0:v:0",
         "-map", "0:a?",
@@ -77,14 +75,13 @@ def run_ffmpeg_make_square_for_videonote(
         "-level", "3.0",
         "-preset", "ultrafast",
         "-tune", "zerolatency",
-        "-crf", "32",
-        "-g", "48",
+        "-crf", "23",
+        "-g", "60",
         "-bf", "0",
-        "-refs", "1",
         "-c:a", "aac",
-        "-b:a", "48k",
-        "-ar", "22050",
-        "-ac", "1",
+        "-b:a", "128k",
+        "-ar", "48000",
+        "-ac", "2",
         "-movflags", "+faststart",
         "-shortest",
         "-map_metadata", "-1",
