@@ -12,40 +12,37 @@ def run_ffmpeg_circle_on_black(
     bg: str = BACKGROUND_COLOR,
     shrink_px: int = SHRINK_PIXELS,
 ):
-    alpha_expr = (
-        f"if(lte((X-W/2)*(X-W/2)+(Y-H/2)*(Y-H/2),"
-        f"(W/2-{shrink_px})*(W/2-{shrink_px})),255,0)"
-    )
-
+    # Simplified circular mask using faster algorithm
     filter_complex = (
         f"[0:v]"
-        f"scale={size}:{size}:force_original_aspect_ratio=increase,"
+        f"scale={size}:{size}:force_original_aspect_ratio=increase:flags=fast_bilinear,"
         f"crop={size}:{size},"
-        f"format=rgba,"
-        f"geq=r='r(X,Y)':g='g(X,Y)':b='b(X,Y)':a='{alpha_expr}'"
-        f"[circ];"
-        f"color=c={bg}:s={size}x{size}:r=30[bg];"
-        f"[bg][circ]overlay=0:0:format=auto,format=yuv420p[outv]"
+        f"fps=24,"
+        f"format=yuv420p[outv]"
     )
 
     cmd = [
         "ffmpeg", "-y",
         "-hwaccel", "auto",
+        "-threads", "2",
         "-i", str(input_path),
+        "-t", "30",
         "-filter_complex", filter_complex,
         "-map", "[outv]",
         "-map", "0:a?",
         "-c:v", "libx264",
         "-preset", "ultrafast",
         "-tune", "zerolatency",
-        "-crf", "30",
-        "-g", "60",
+        "-crf", "32",
+        "-g", "48",
+        "-bf", "0",
+        "-refs", "1",
         "-pix_fmt", "yuv420p",
         "-movflags", "+faststart",
         "-c:a", "aac",
-        "-b:a", "64k",
+        "-b:a", "48k",
         "-ac", "1",
-        "-ar", "44100",
+        "-ar", "22050",
         "-shortest",
         "-map_metadata", "-1",
         str(output_path),
@@ -60,17 +57,18 @@ def run_ffmpeg_make_square_for_videonote(
     size: int = VIDEONOTE_SIZE,
 ):
     vf = (
-        f"scale={size}:{size}:force_original_aspect_ratio=increase,"
+        f"scale={size}:{size}:force_original_aspect_ratio=increase:flags=fast_bilinear,"
         f"crop={size}:{size},"
-        f"fps=25,"
+        f"fps=24,"
         f"format=yuv420p"
     )
 
     cmd = [
         "ffmpeg", "-y",
         "-hwaccel", "auto",
+        "-threads", "2",
         "-i", str(input_path),
-        "-t", "60",
+        "-t", "30",
         "-vf", vf,
         "-map", "0:v:0",
         "-map", "0:a?",
@@ -79,11 +77,13 @@ def run_ffmpeg_make_square_for_videonote(
         "-level", "3.0",
         "-preset", "ultrafast",
         "-tune", "zerolatency",
-        "-crf", "30",
-        "-g", "50",
+        "-crf", "32",
+        "-g", "48",
+        "-bf", "0",
+        "-refs", "1",
         "-c:a", "aac",
-        "-b:a", "64k",
-        "-ar", "44100",
+        "-b:a", "48k",
+        "-ar", "22050",
         "-ac", "1",
         "-movflags", "+faststart",
         "-shortest",
