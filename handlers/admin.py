@@ -281,11 +281,13 @@ async def process_admin_input(message: Message):
         if not channel_id or not invite_link:
             await message.answer(
                 "❌ Noto'g'ri format!\n\n"
-                "Quyidagilardan birini yuboring:\n"
-                "• @username\n"
-                "• https://t.me/username\n"
-                "• https://t.me/+ABC123\n"
-                "• -100123456789"
+                "Quyidagilardan birini yuboring:\n\n"
+                "• <code>@username</code>\n"
+                "• <code>https://t.me/username</code>\n"
+                "• <code>https://t.me/+ABC123</code> (zayavkali)\n"
+                "• <code>-100123456789</code> (kanal ID)\n\n"
+                "Bekor qilish: /cancel",
+                parse_mode=ParseMode.HTML
             )
             return
         
@@ -299,10 +301,22 @@ async def process_admin_input(message: Message):
         
         display = format_channel_display(channel_id, invite_link)
         
+        # Determine channel type for better display
+        if "/+" in invite_link or "/joinchat/" in invite_link:
+            channel_type = "🔒 Zayavkali Kanal"
+        elif channel_id.startswith("@"):
+            channel_type = "📢 Ommaviy Kanal"
+        elif channel_id.startswith("-100"):
+            channel_type = "🆔 Kanal ID"
+        else:
+            channel_type = "📢 Kanal"
+        
         await message.answer(
             f"✅ <b>Kanal qo'shildi!</b>\n\n"
-            f"{display}\n"
-            f"🔗 <code>{invite_link}</code>",
+            f"<b>Turi:</b> {channel_type}\n"
+            f"<b>Ma'lumot:</b> {display}\n"
+            f"<b>Link:</b> <code>{invite_link}</code>\n\n"
+            f"<b>Kanal ID:</b> <code>{channel_id}</code>",
             reply_markup=get_main_keyboard(),
             parse_mode=ParseMode.HTML
         )
