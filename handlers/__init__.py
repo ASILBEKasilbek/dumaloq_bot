@@ -5,7 +5,6 @@ from .referral import router as referral_router
 from .admin import router as admin_router
 from .guide import router as guide_router
 from .channel_check import router as channel_check_router
-
 __all__ = [
     "start_router",
     "video_router",

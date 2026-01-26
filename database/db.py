@@ -37,6 +37,20 @@ CREATE TABLE IF NOT EXISTS stats (
   key TEXT PRIMARY KEY,
   value INTEGER NOT NULL
 );
+CREATE TABLE IF NOT EXISTS join_requests (
+  user_id INTEGER NOT NULL,
+  channel_id TEXT NOT NULL,
+  created_at TEXT NOT NULL,
+  PRIMARY KEY (user_id, channel_id)
+);
+
+CREATE TABLE IF NOT EXISTS channels (
+  chat_id TEXT PRIMARY KEY,          -- @username yoki -100123...
+  invite_link TEXT NOT NULL,
+  is_private INTEGER NOT NULL DEFAULT 0, -- 1=invite-only, 0=public
+  created_at TEXT NOT NULL
+);
+
 """
 
 
@@ -378,3 +392,64 @@ async def get_all_required_channels() -> List[Tuple[str, str]]:
             channel_id = key.replace("channel_", "")
             results.append((channel_id, value))
         return results
+
+
+
+async def add_join_request(user_id: int, channel_id: str):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "INSERT OR IGNORE INTO join_requests(user_id, channel_id, created_at) VALUES(?,?,?)",
+            (user_id, str(channel_id), datetime.utcnow().isoformat())
+        )
+        await db.commit()
+
+async def has_join_request(user_id: int, channel_id: str) -> bool:
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute(
+            "SELECT 1 FROM join_requests WHERE user_id=? AND channel_id=?",
+            (user_id, str(channel_id))
+        )
+        return await cur.fetchone() is not None
+
+
+async def remove_join_request(user_id: int, channel_id: str):
+    async with aiosqlite.connect(DB_PATH) as db:
+        await db.execute(
+            "DELETE FROM join_requests WHERE user_id=? AND channel_id=?",
+            (user_id, str(channel_id))
+        )
+        await db.commit()
+
+
+def is_private_link(link: str) -> bool:
+    link = (link or "").lower()
+    return ("t.me/+" in link) or ("joinchat/" in link)
+
+async def add_channel_db(chat_id: str, invite_link: str) -> bool:
+    chat_id = str(chat_id).strip()
+    invite_link = str(invite_link).strip()
+    private = 1 if is_private_link(invite_link) else 0
+
+    async with aiosqlite.connect(DB_PATH) as db:
+        # uniq check
+        cur = await db.execute("SELECT 1 FROM channels WHERE chat_id=?", (chat_id,))
+        if await cur.fetchone():
+            return False
+
+        await db.execute(
+            "INSERT INTO channels(chat_id, invite_link, is_private, created_at) VALUES(?,?,?,?)",
+            (chat_id, invite_link, private, datetime.utcnow().isoformat())
+        )
+        await db.commit()
+        return True
+
+async def remove_channel(chat_id: str) -> bool:
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("DELETE FROM channels WHERE chat_id=?", (str(chat_id),))
+        await db.commit()
+        return cur.rowcount > 0
+
+async def get_all_channels() -> List[Tuple[str, str, int]]:
+    async with aiosqlite.connect(DB_PATH) as db:
+        cur = await db.execute("SELECT chat_id, invite_link, is_private FROM channels ORDER BY created_at DESC")
+        return await cur.fetchall()

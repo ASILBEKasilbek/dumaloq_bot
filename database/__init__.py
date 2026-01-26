@@ -16,7 +16,7 @@ from .db import (
     add_required_channel,
     remove_required_channel,
     get_all_required_channels,
-    get_detailed_stats,
+    get_detailed_stats,add_channel_db, get_all_channels, remove_channel
 )
 
 __all__ = [
@@ -36,4 +36,6 @@ __all__ = [
     "remove_required_channel",
     "get_all_required_channels",
     "get_detailed_stats",
+    "add_channel_db", "get_all_channels", "remove_channel"
 ]
+

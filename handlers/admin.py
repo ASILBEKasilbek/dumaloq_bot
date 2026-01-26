@@ -2,8 +2,11 @@ from aiogram import Router, F, Bot
 from aiogram.types import Message, CallbackQuery
 from aiogram.filters import Command
 from aiogram.enums import ParseMode
-
+from utils import parse_channel_input, format_channel_display
 from config import ADMIN_IDS
+    
+import asyncio
+
 from database import (
     count_stats, 
     get_setting, 
@@ -13,6 +16,9 @@ from database import (
     remove_required_channel,
     get_all_required_channels,
     get_detailed_stats,
+    add_channel_db, 
+    get_all_channels, 
+    remove_channel
 )
 from keyboards import (
     get_admin_keyboard,
@@ -22,7 +28,7 @@ from keyboards import (
     get_admin_settings_keyboard,
     get_admin_broadcast_keyboard,
 )
-from utils import parse_channel_input, format_channel_display
+
 
 router = Router()
 
@@ -130,6 +136,64 @@ async def admin_settings(call: CallbackQuery):
     )
     await call.answer()
 
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
+
+@router.callback_query(F.data == "admin:add_channel")
+async def add_channel_menu(call: CallbackQuery):
+    if not is_admin(call.from_user.id):
+        await call.answer("⛔️ Ruxsat yo'q", show_alert=True)
+        return
+
+    kb = InlineKeyboardMarkup(inline_keyboard=[
+        [InlineKeyboardButton(text="📢 Public kanal", callback_data="admin:add_channel:public")],
+        [InlineKeyboardButton(text="🔒 Private (invite) kanal", callback_data="admin:add_channel:private")],
+        [InlineKeyboardButton(text="🔙 Orqaga", callback_data="admin:set_channel")]
+    ])
+
+    await call.message.answer(
+        "➕ <b>Kanal qo‘shish</b>\n\n"
+        "Kanal turini tanlang:",
+        reply_markup=kb,
+        parse_mode=ParseMode.HTML
+    )
+    await call.answer()
+@router.callback_query(F.data == "admin:add_channel:public")
+async def add_channel_public(call: CallbackQuery):
+    if not is_admin(call.from_user.id):
+        await call.answer("⛔️ Ruxsat yo'q", show_alert=True)
+        return
+
+    await set_setting("admin_waiting", f"addch_public:{call.from_user.id}")
+
+    await call.message.answer(
+        "📢 <b>Public kanal qo‘shish</b>\n\n"
+        "Yuboring:\n"
+        "• <code>@username</code>\n"
+        "yoki\n"
+        "• <code>https://t.me/username</code>\n\n"
+        "Bekor qilish: /cancel",
+        parse_mode=ParseMode.HTML,
+        reply_markup=get_admin_keyboard()
+    )
+    await call.answer()
+
+@router.callback_query(F.data == "admin:add_channel:private")
+async def add_channel_private_id(call: CallbackQuery):
+    if not is_admin(call.from_user.id):
+        await call.answer("⛔️ Ruxsat yo'q", show_alert=True)
+        return
+
+    await set_setting("admin_waiting", f"addch_private_id:{call.from_user.id}")
+
+    await call.message.answer(
+        "🔒 <b>Private kanal qo‘shish</b>\n\n"
+        "1/2) Avval kanal ID yuboring:\n"
+        "• <code>-100123456789</code>\n\n"
+        "Bekor qilish: /cancel",
+        parse_mode=ParseMode.HTML,
+        reply_markup=get_admin_keyboard()
+    )
+    await call.answer()
 
 @router.callback_query(F.data == "admin:set_limit")
 async def admin_set_limit_menu(call: CallbackQuery):
@@ -152,43 +216,37 @@ async def admin_set_limit_menu(call: CallbackQuery):
     )
     await call.answer()
 
+from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
 
 @router.callback_query(F.data == "admin:set_channel")
 async def admin_set_channel_menu(call: CallbackQuery):
     if not is_admin(call.from_user.id):
         await call.answer("⛔️ Ruxsat yo'q", show_alert=True)
         return
-    
-    from aiogram.types import InlineKeyboardMarkup, InlineKeyboardButton
-    
-    channels = await get_all_required_channels()
-    
+
+    channels = await get_all_channels()  # [(chat_id, invite_link, is_private)]
+
     keyboard = []
-    
-    for channel_id, invite_link in channels:
-        display = format_channel_display(channel_id, invite_link)
+
+    for chat_id, invite_link, is_private in channels:
+        display = format_channel_display(chat_id, invite_link)
         keyboard.append([
             InlineKeyboardButton(
-                text=display,
-                callback_data=f"del_channel:{channel_id}"
+                text=f"{display}",
+                callback_data=f"delch:{chat_id}"
             )
         ])
-    
-    keyboard.append([
-        InlineKeyboardButton(text="➕ Kanal qo'shish", callback_data="admin:add_channel")
-    ])
-    
-    keyboard.append([
-        InlineKeyboardButton(text="🔙 Orqaga", callback_data="admin:settings")
-    ])
-    
+
+    keyboard.append([InlineKeyboardButton(text="➕ Kanal qo'shish", callback_data="admin:add_channel")])
+    keyboard.append([InlineKeyboardButton(text="🔙 Orqaga", callback_data="admin:settings")])
+
     text = "📌 <b>Majburiy Kanallar</b>\n\n"
     if channels:
         text += f"Jami: <b>{len(channels)}</b> ta kanal\n\n"
-        text += "Kanalni o'chirish uchun ustiga bosing"
+        text += "O‘chirish uchun kanal nomini bosing."
     else:
-        text += "⚠️ Hech qanday kanal sozlanmagan"
-    
+        text += "⚠️ Hozircha kanal qo‘shilmagan."
+
     await call.message.edit_text(
         text,
         reply_markup=InlineKeyboardMarkup(inline_keyboard=keyboard),
@@ -196,176 +254,167 @@ async def admin_set_channel_menu(call: CallbackQuery):
     )
     await call.answer()
 
-
-@router.callback_query(F.data.startswith("del_channel:"))
+@router.callback_query(F.data.startswith("delch:"))
 async def delete_channel_confirm(call: CallbackQuery):
     if not is_admin(call.from_user.id):
         await call.answer("⛔️ Ruxsat yo'q", show_alert=True)
         return
-    
-    channel_id = call.data.replace("del_channel:", "")
-    
-    ok = await remove_required_channel(channel_id)
-    
+
+    chat_id = call.data.replace("delch:", "", 1)
+
+    ok = await remove_channel(chat_id)  # sizning channels jadvalidan o‘chiradigan funksiyangiz
+
     if ok:
         await call.answer("✅ Kanal o'chirildi!", show_alert=True)
     else:
-        await call.answer("❌ Xatolik", show_alert=True)
-    
+        await call.answer("❌ O‘chirishda xatolik!", show_alert=True)
+
     await admin_set_channel_menu(call)
 
 
-@router.callback_query(F.data == "admin:add_channel")
-async def add_channel(call: CallbackQuery):
-    if not is_admin(call.from_user.id):
-        await call.answer("⛔️ Ruxsat yo'q", show_alert=True)
-        return
-    
-    await set_setting("admin_waiting", f"add_channel:{call.from_user.id}")
-    
-    await call.message.answer(
-        "📝 <b>Kanal qo'shish</b>\n\n"
-        "Quyidagi formatlardan birini yuboring:\n\n"
-        "• <code>@username</code>\n"
-        "• <code>https://t.me/username</code>\n"
-        "• <code>https://t.me/+ABC123</code> (zayavkali)\n"
-        "• <code>-100123456789</code> (kanal ID)\n\n"
-        "Bekor qilish: /cancel",
-        parse_mode=ParseMode.HTML,
-        reply_markup=get_admin_keyboard()
-    )
-    await call.answer()
-    await call.answer()
+import re
 
-
-@router.callback_query(F.data == "admin:remove_channel")
-async def remove_channel(call: CallbackQuery):
-    await call.answer("❌ Eski funksiya", show_alert=True)
-
+def is_invite_link(text: str) -> bool:
+    t = (text or "").lower()
+    return ("t.me/+" in t) or ("joinchat/" in t)
 
 @router.message(F.text, lambda msg: msg.from_user.id in ADMIN_IDS)
 async def process_admin_input(message: Message):
     marker = await get_setting("admin_waiting", "")
-    
     if not marker or str(message.from_user.id) not in marker:
         return
-    
+
     if message.text == "/cancel":
         await set_setting("admin_waiting", "")
         await message.answer("❌ Bekor qilindi", reply_markup=get_main_keyboard())
         return
-    
-    if marker.startswith("set_limit:"):
-        text = message.text.strip()
-        if not text.isdigit():
-            await message.answer("⚠️ Faqat raqam kiriting!")
+
+    # =========================
+    # PUBLIC: username/link
+    # =========================
+    if marker.startswith("addch_public:"):
+        chat_id, invite_link = parse_channel_input(message.text)  # public uchun
+        if not chat_id or not invite_link:
+            await message.answer("❌ Noto‘g‘ri format. @username yoki https://t.me/username yuboring.")
             return
-        
-        limit = int(text)
-        if limit < 0 or limit > 9999:
-            await message.answer("⚠️ Limit 0 dan 9999 gacha bo'lishi kerak!")
+
+        ok = await add_channel_db(chat_id, invite_link)  # channels jadvaliga
+        if not ok:
+            await message.answer("⚠️ Bu kanal allaqachon qo‘shilgan!")
             return
-        
-        await set_setting("daily_limit", str(limit))
+
         await set_setting("admin_waiting", "")
-        
         await message.answer(
-            f"✅ <b>Kunlik limit {limit} ga o'rnatildi!</b>",
-            reply_markup=get_main_keyboard(),
-            parse_mode=ParseMode.HTML
+            f"✅ <b>Public kanal qo‘shildi!</b>\n\n"
+            f"<b>ID:</b> <code>{chat_id}</code>\n"
+            f"<b>Link:</b> <code>{invite_link}</code>",
+            parse_mode=ParseMode.HTML,
+            reply_markup=get_main_keyboard()
         )
+        return
     
-    elif marker.startswith("add_channel:"):
-        channel_id, invite_link = parse_channel_input(message.text)
-        
-        if not channel_id or not invite_link:
+    if marker.startswith("addch_private_id:"):
+        raw = message.text.strip()
+
+        # 1) faqat raqam bo‘lsa -> -100 qo‘shamiz
+        if raw.isdigit():
+            chat_id = f"-100{raw}"
+        # 2) allaqachon -100... bo‘lsa qabul qilamiz
+        elif raw.startswith("-100") and raw[4:].isdigit():
+            chat_id = raw
+        else:
             await message.answer(
-                "❌ Noto'g'ri format!\n\n"
-                "Quyidagilardan birini yuboring:\n\n"
-                "• <code>@username</code>\n"
-                "• <code>https://t.me/username</code>\n"
-                "• <code>https://t.me/+ABC123</code> (zayavkali)\n"
-                "• <code>-100123456789</code> (kanal ID)\n\n"
-                "Bekor qilish: /cancel",
+                "❌ ID xato.\n\n"
+                "Yuboring:\n"
+                "• <code>1234567890</code> (faqat raqam)\n"
+                "yoki\n"
+                "• <code>-1001234567890</code>",
                 parse_mode=ParseMode.HTML
             )
             return
-        
-        ok = await add_required_channel(channel_id, invite_link)
-        
-        if not ok:
-            await message.answer("⚠️ Bu kanal allaqachon qo'shilgan!")
-            return
-        
-        await set_setting("admin_waiting", "")
-        
-        display = format_channel_display(channel_id, invite_link)
-        
-        # Determine channel type for better display
-        if "/+" in invite_link or "/joinchat/" in invite_link:
-            channel_type = "🔒 Zayavkali Kanal"
-        elif channel_id.startswith("@"):
-            channel_type = "📢 Ommaviy Kanal"
-        elif channel_id.startswith("-100"):
-            channel_type = "🆔 Kanal ID"
-        else:
-            channel_type = "📢 Kanal"
-        
+
+        # vaqtincha ID ni settingsga qo‘yib turamiz
+        await set_setting(f"tmp_private_id:{message.from_user.id}", chat_id)
+        await set_setting("admin_waiting", f"addch_private_link:{message.from_user.id}")
+
         await message.answer(
-            f"✅ <b>Kanal qo'shildi!</b>\n\n"
-            f"<b>Turi:</b> {channel_type}\n"
-            f"<b>Ma'lumot:</b> {display}\n"
-            f"<b>Link:</b> <code>{invite_link}</code>\n\n"
-            f"<b>Kanal ID:</b> <code>{channel_id}</code>",
-            reply_markup=get_main_keyboard(),
-            parse_mode=ParseMode.HTML
+            "2/2) Endi invite link yuboring:\n"
+            "• <code>https://t.me/+ABC123...</code>\n\n"
+            "Bekor qilish: /cancel",
+            parse_mode=ParseMode.HTML,
+            reply_markup=get_admin_keyboard()
         )
-    
-    elif marker.startswith("broadcast:"):
+        return
+
+
+    if marker.startswith("addch_private_link:"):
+        link = message.text.strip()
+        if not is_invite_link(link):
+            await message.answer("❌ Invite link xato. Masalan: <code>https://t.me/+ABC123</code>", parse_mode=ParseMode.HTML)
+            return
+
+        chat_id = await get_setting(f"tmp_private_id:{message.from_user.id}", "")
+        if not chat_id:
+            await message.answer("⚠️ ID topilmadi. Qaytadan boshlang.")
+            await set_setting("admin_waiting", "")
+            return
+
+        ok = await add_channel_db(chat_id, link)
+        if not ok:
+            await message.answer("⚠️ Bu kanal allaqachon qo‘shilgan!")
+            return
+
+        # cleanup
+        await set_setting(f"tmp_private_id:{message.from_user.id}", "")
         await set_setting("admin_waiting", "")
-        bot = message.bot
-        users = await get_all_users()
-        
-        sent = 0
-        for uid in users:
-            try:
-                await bot.send_message(uid, message.text)
-                sent += 1
-            except Exception:
-                pass
-        
+
         await message.answer(
-            f"✅ Yuborildi: {sent}/{len(users)}",
+            f"✅ <b>Private kanal qo‘shildi!</b>\n\n"
+            f"<b>ID:</b> <code>{chat_id}</code>\n"
+            f"<b>Invite link:</b> <code>{link}</code>\n\n"
+            "Endi user join request yuborsa ✅ DB orqali o‘tadi.",
+            parse_mode=ParseMode.HTML,
             reply_markup=get_main_keyboard()
         )
+        return
     
-    elif marker.startswith("broadcast_forward:"):
+    import asyncio
+    if marker.startswith("broadcast:"):
+        text = message.html_text if message.html_text else message.text
+
+        users = await get_all_users()  # sizda bor
         await set_setting("admin_waiting", "")
-        
-        if not message.reply_to_message:
-            await message.answer("⚠️ Xabarga reply qiling!", reply_markup=get_main_keyboard())
-            return
-        
-        bot = message.bot
-        src_chat = message.chat.id
-        src_msg_id = message.reply_to_message.message_id
-        users = await get_all_users()
+
         sent = 0
-        
-        status_msg = await message.answer("⏳ Yuborilmoqda...")
-        
-        for uid in users:
+        failed = 0
+
+        await message.answer("⏳ Xabar yuborish boshlandi...")
+
+        for u in users:
+            # get_all_users() qanday qaytaryapti bilmayman:
+            # agar (id,) tuple bo'lsa:
+            user_id = u[0] if isinstance(u, (tuple, list)) else u
+
             try:
-                await bot.copy_message(
-                    chat_id=uid,
-                    from_chat_id=src_chat,
-                    message_id=src_msg_id
+                await message.bot.send_message(
+                    chat_id=user_id,
+                    text=text,
+                    parse_mode=ParseMode.HTML
                 )
                 sent += 1
             except Exception:
-                pass
-        
-        await status_msg.edit_text(f"✅ Yuborildi: {sent}/{len(users)}")
+                failed += 1
+
+            await asyncio.sleep(0.03)  # flood bo'lmasin
+
+        await message.answer(
+            f"✅ Broadcast tugadi!\n\n"
+            f"📨 Yuborildi: {sent}\n"
+            f"❌ Yuborilmadi: {failed}",
+            reply_markup=get_admin_menu_keyboard()
+        )
+        return
+
 
 
 @router.callback_query(F.data == "admin:broadcast")
@@ -416,3 +465,53 @@ async def broadcast_forward_menu(call: CallbackQuery):
         reply_markup=get_admin_keyboard()
     )
     await call.answer()
+@router.message(lambda msg: msg.from_user.id in ADMIN_IDS)
+async def process_admin_forward(message: Message):
+    marker = await get_setting("admin_waiting", "")
+    if not marker or str(message.from_user.id) not in marker:
+        return
+
+    if not marker.startswith("broadcast_forward:"):
+        return
+
+    # cancel
+    if message.text == "/cancel":
+        await set_setting("admin_waiting", "")
+        await message.answer("❌ Bekor qilindi", reply_markup=get_admin_menu_keyboard())
+        return
+
+    users = await get_all_users()
+    await set_setting("admin_waiting", "")
+
+    # ✅ Qaysi xabarni nusxalash?
+    # 1) reply bo‘lsa -> reply qilingan xabar
+    # 2) reply bo‘lmasa -> admin yuborgan xabarning o‘zi
+    src_chat_id = message.chat.id
+    src_msg_id = message.reply_to_message.message_id if message.reply_to_message else message.message_id
+
+    sent = 0
+    failed = 0
+    await message.answer("⏳ Forward broadcast boshlandi...")
+
+    for u in users:
+        user_id = u[0] if isinstance(u, (tuple, list)) else u
+        try:
+            await message.bot.copy_message(
+                chat_id=user_id,
+                from_chat_id=src_chat_id,
+                message_id=src_msg_id
+            )
+            sent += 1
+        except Exception as e:
+            failed += 1
+            # debug uchun xohlasangiz:
+            # print("copy fail:", user_id, repr(e))
+
+        await asyncio.sleep(0.03)
+
+    await message.answer(
+        f"✅ Forward broadcast tugadi!\n\n"
+        f"📨 Yuborildi: {sent}\n"
+        f"❌ Yuborilmadi: {failed}",
+        reply_markup=get_admin_menu_keyboard()
+    )
