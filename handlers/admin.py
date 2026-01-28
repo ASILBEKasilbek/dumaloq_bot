@@ -290,6 +290,29 @@ async def process_admin_input(message: Message):
         return
 
     # =========================
+    # LIMIT SOZLASH
+    # =========================
+    if marker.startswith("set_limit:"):
+        try:
+            new_limit = int(message.text.strip())
+            if new_limit < 1:
+                await message.answer("❌ Limit kamida 1 bo'lishi kerak!")
+                return
+            
+            await set_setting("daily_limit", str(new_limit))
+            await set_setting("admin_waiting", "")
+            
+            await message.answer(
+                f"✅ <b>Kunlik limit o'zgartirildi!</b>\n\n"
+                f"Yangi limit: <b>{new_limit}</b>",
+                parse_mode=ParseMode.HTML,
+                reply_markup=get_main_keyboard()
+            )
+        except ValueError:
+            await message.answer("❌ Faqat raqam kiriting! (masalan: 10)")
+        return
+
+    # =========================
     # PUBLIC: username/link
     # =========================
     if marker.startswith("addch_public:"):

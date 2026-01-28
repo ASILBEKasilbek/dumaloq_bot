@@ -4,8 +4,10 @@ import logging
 from aiogram import Bot, Dispatcher
 from aiogram.client.default import DefaultBotProperties
 from aiogram.enums import ParseMode
+from aiogram.client.session.aiohttp import AiohttpSession
+from aiogram.client.telegram import TelegramAPIServer
 
-from config import BOT_TOKEN
+from config import BOT_TOKEN, LOCAL_BOT_API
 from database import db_init
 from middlewares import ChannelCheckMiddleware
 
@@ -40,10 +42,22 @@ async def main():
     logger.info("✅ Database tayyor")
     
     # Bot va Dispatcher
-    bot = Bot(
-        BOT_TOKEN,
-        default=DefaultBotProperties(parse_mode=ParseMode.HTML)
-    )
+    # ✅ Agar LOCAL_BOT_API o'rnatilgan bo'lsa, local serverga ulanamiz
+    if LOCAL_BOT_API:
+        logger.info(f"🔗 Local Bot API serverga ulanish: {LOCAL_BOT_API}")
+        session = AiohttpSession(api=TelegramAPIServer.from_base(LOCAL_BOT_API))
+        bot = Bot(
+            BOT_TOKEN,
+            session=session,
+            default=DefaultBotProperties(parse_mode=ParseMode.HTML)
+        )
+    else:
+        logger.info("🌐 Telegram serveriga ulanish")
+        bot = Bot(
+            BOT_TOKEN,
+            default=DefaultBotProperties(parse_mode=ParseMode.HTML)
+        )
+    
     dp = Dispatcher()
     
     # Middleware (majburiy kanal tekshiruvi)

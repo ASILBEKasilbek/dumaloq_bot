@@ -13,6 +13,22 @@ from handlers.saved import LAST_RESULT
 
 router = Router()
 
+import asyncio
+from contextlib import suppress
+
+async def start_loading_animation(msg, base="⏳ Tayyorlanmoqda", interval=0.6):
+    async def _run():
+        dots = ["", ".", "..", "..."]
+        i = 0
+        while True:
+            text = f"{base}{dots[i % len(dots)]}"
+            with suppress(Exception):
+                await msg.edit_text(text)
+            i += 1
+            await asyncio.sleep(interval)
+
+    return asyncio.create_task(_run())
+
 
 async def deny_limit(message: Message):
     await message.answer(
@@ -29,8 +45,9 @@ async def handle_video_note(message: Message, bot: Bot):
         await deny_limit(message)
         return
     
-    processing_msg = await message.answer("⏳ Qayta ishlanmoqda...")
-    
+    processing_msg = await message.answer("⏳ Tayyorlanmoqda...")
+    anim_task = await start_loading_animation(processing_msg)
+
     with tempfile.TemporaryDirectory() as tmpdir:
         tmpdir = Path(tmpdir)
         
@@ -43,12 +60,6 @@ async def handle_video_note(message: Message, bot: Bot):
             
             if not output_path:
                 raise Exception("Processing failed")
-            
-            # await message.answer_document(
-            #     document=FSInputFile(str(output_path), filename="circle_black.mp4"),
-            #     caption="✅ video_note → square (qora fon)",
-            #     reply_markup=get_result_keyboard()
-            # )
             
             sent_video = await message.answer_video(
                 video=FSInputFile(str(output_path), filename="square_video.mp4"),
@@ -79,11 +90,23 @@ async def handle_video_to_videonote(message: Message, bot: Bot):
         await deny_limit(message)
         return
     
-    processing_msg = await message.answer("⏳ Qayta ishlanmoqda...")
+    # 150 MB dan katta emasligini tekshirish
+    file_size_mb = message.video.file_size / (1024 * 1024) if message.video.file_size else 0
+    if file_size_mb > 150:
+        await message.answer(
+            "❌ <b>Fayl hajmi juda katta!</b>\n\n"
+            f"📊 Sizning video hajmi: {file_size_mb:.1f} MB\n"
+            "⚠️ Iltimos, 150 MB dan kichikroq video yuboring.",
+            parse_mode=ParseMode.HTML
+        )
+        return
     
+    processing_msg = await message.answer("⏳ Tayyorlanmoqda...")
+    anim_task = await start_loading_animation(processing_msg)
+
     with tempfile.TemporaryDirectory() as tmpdir:
         tmpdir = Path(tmpdir)
-        
+         
         try:
             output_path = await process_video_to_videonote(
                 bot,
@@ -94,16 +117,34 @@ async def handle_video_to_videonote(message: Message, bot: Bot):
             if not output_path:
                 raise Exception("Processing failed")
             
-            sent = await message.answer_video_note(
-                video_note=FSInputFile(str(output_path), filename="video_note.mp4")
-            )
+            # ✅ Sifat yaxshi bo'lsin deb 30MB qildik (main1.py logikasi)
+            MAX_OUT_SIZE = 30 * 1024 * 1024
+            output_size = output_path.stat().st_size
             
-            await message.answer(
-                "✅ video → video_note (dumaloq)",
-                reply_markup=get_result_keyboard()
-            )
-            
-            LAST_RESULT[message.from_user.id] = ("video_note", sent.video_note.file_id)
+            if output_size > MAX_OUT_SIZE:
+                # Agar hali ham katta bo'lsa, oddiy video sifatida yuborish
+                sent_video = await message.answer_video(
+                    video=FSInputFile(str(output_path), filename="square_video.mp4"),
+                    caption=(
+                        "✅ <b>Video qayta ishlandi!</b>\n\n"
+                        "⚠️ Fayl hajmi katta bo'lgani uchun oddiy video sifatida yuborildi.\n"
+                        "(Telegram dumaloq video uchun maksimal 12 MB)"
+                    ),
+                    parse_mode=ParseMode.HTML,
+                    reply_markup=get_result_keyboard()
+                )
+                LAST_RESULT[message.from_user.id] = ("video", sent_video.video.file_id)
+            else:
+                sent = await message.answer_video_note(
+                    video_note=FSInputFile(str(output_path), filename="video_note.mp4")
+                )
+                
+                await message.answer(
+                    "✅ video → video_note (dumaloq)",
+                    reply_markup=get_result_keyboard()
+                )
+                
+                LAST_RESULT[message.from_user.id] = ("video_note", sent.video_note.file_id)
             
         except subprocess.CalledProcessError as e:
             err = e.stderr.decode("utf-8", errors="ignore")
@@ -118,3 +159,6 @@ async def handle_video_to_videonote(message: Message, bot: Bot):
                 await processing_msg.delete()
             except Exception:
                 pass
+
+
+

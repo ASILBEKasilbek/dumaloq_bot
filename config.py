@@ -8,6 +8,9 @@ load_dotenv()
 BOT_TOKEN = os.getenv("BOT_TOKEN", "").strip()
 DB_PATH = os.getenv("DB_PATH", "bot.db").strip()
 
+# ✅ Local Bot API (katta fayllar uchun)
+LOCAL_BOT_API = os.getenv("LOCAL_BOT_API", "").strip()
+
 # Admin IDs
 ADMIN_IDS = set()
 _admin_raw = os.getenv("ADMIN_IDS", "").strip()
