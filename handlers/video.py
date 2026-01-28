@@ -135,14 +135,18 @@ async def handle_video_to_videonote(message: Message, bot: Bot):
                 )
                 LAST_RESULT[message.from_user.id] = ("video", sent_video.video.file_id)
             else:
+                # sent = await message.answer_video_note(
+                #     video_note=FSInputFile(str(output_path), filename="video_note.mp4")
+                # )
                 sent = await message.answer_video_note(
-                    video_note=FSInputFile(str(output_path), filename="video_note.mp4")
-                )
-                
-                await message.answer(
-                    "✅ video → video_note (dumaloq)",
+                    video_note=FSInputFile(str(output_path), filename="video_note.mp4"),
                     reply_markup=get_result_keyboard()
                 )
+
+                # await message.answer(
+                #     "✅ video → video_note (dumaloq)",
+                #     reply_markup=get_result_keyboard()
+                # )
                 
                 LAST_RESULT[message.from_user.id] = ("video_note", sent.video_note.file_id)
             
